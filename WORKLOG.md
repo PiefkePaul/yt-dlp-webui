@@ -1,5 +1,9 @@
 # Worklog — yt-dlp-webui
 
+## 2026-12-14 — #6 und #8
+
+Portainer-Update und Rollback dokumentiert. Neue Gitea-Adresse geprüft (Web-Login, authentifizierte API und Registry v2). Produktionsstack unverändert.
+
 ## 2026-11-16 — Gitea-Issues
 - Auftrag: alle offenen Issues bearbeiten, ausschließlich Gitea verwenden.
 - Ausgangspunkt: main d1b2f49, Arbeitsbaum sauber; origin=gitea:Scholz/yt-dlp-webui.git.
@@ -24,7 +28,7 @@
 - Wiki: vier Projektseiten angelegt, drei Betriebsseiten ausgefüllt, Projektindex ergänzt.
 
 ## Checkpoint — Gitea erfolgreich
-- PR #4: https://git.scholz-cloud.de/Scholz/yt-dlp-webui/pulls/4.
+- PR #4: https://git.server-work.de/Scholz/yt-dlp-webui/pulls/4.
 - Gitea-CI #8 auf 93bb5af erfolgreich: npm ci, komplette Verifikation, Server-ZIP und Release-API-Mock-Tests.
 - Qualitätsfix hat Regressionstests; kein Live-YouTube-Download. Registry-/Release-Publishing bewusst nur konfiguriert, nicht ausgelöst.
 - Wiki-Projekt/Betrieb vollständig dokumentiert. Nächster Schritt: PR nach finalem grünen Lauf integrieren, Issues #1/#3 schließen, veralteten WIP #2 schließen. Produktivimage bleibt unverändert; Deployment separat manuell.

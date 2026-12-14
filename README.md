@@ -84,7 +84,7 @@ If a source requires login data:
 
 The Docker files intentionally live under `docker/` so the repository stays focused on the server app itself.
 
-Start with Docker:
+For standalone installations, use the command below. For the production NAS, follow the [Portainer update and rollback instructions](GITEA.md#merge-und-deploy).
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d --build
@@ -103,8 +103,8 @@ Notes:
 The frontend can use a separate backend via `PUBLIC_API_BASE_URL` and `CORS_ALLOWED_ORIGINS`.
 Run `npm run pages:build` to create `dist-pages/`, or manually run **Build Demo Archive** in Gitea Actions and download its `static-demo` artifact. Extract the archive into a static web server's document root. It is a preview only; downloads require the running Node server. Publishing to a host is manual.
 
-- Repository and releases: https://git.scholz-cloud.de/Scholz/yt-dlp-webui
-- Container: `git.scholz-cloud.de/piefkepaul/yt-dlp-webui:<tag>` (authentication required), with a Docker Hub copy.
+- Repository and releases: https://git.server-work.de/Scholz/yt-dlp-webui
+- Container: `git.server-work.de/piefkepaul/yt-dlp-webui:<tag>` (authentication required), with a Docker Hub copy.
 - Tag pushes (`v*`) publish containers and Gitea release ZIPs. Manual release runs must select an existing version tag.
 - Branch pushes and PRs run verification only. Merging never deploys the NAS service.
 - Manual container runs publish the selected ref as the image tag; deploy an explicit version rather than a moving `latest` tag.

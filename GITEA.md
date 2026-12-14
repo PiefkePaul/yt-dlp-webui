@@ -6,14 +6,14 @@ Stand 18.11.2026. Gilt für Menschen und KI-Agenten (Claude, Claude Code, Codex,
 
 | Thema | Stand |
 |---|---|
-| Hauptquelle | Gitea `https://git.scholz-cloud.de/Scholz/yt-dlp-webui` (öffentlich, Org `Scholz`) |
+| Hauptquelle | Gitea `https://git.server-work.de/Scholz/yt-dlp-webui` (öffentlich, Org `Scholz`) |
 | Git-Adresse | `gitea:Scholz/yt-dlp-webui.git` (SSH-Alias `gitea`) |
 | GitHub | `github.com/PiefkePaul/yt-dlp-webui` (öffentlich) ist eine automatische Kopie (git-sync, beide Richtungen) |
 | Standard-Branch | `main`, geschützt: nur per PR, kein Force-Push |
 | Issues, PRs, Releases, Pakete | in Gitea |
 | CI | Gitea Actions, Workflows bleiben in `.github/workflows/` |
 | Runner | ohne Docker `ubuntu-latest`; Docker/Image-Jobs `[self-hosted, nas, yt-dlp-webui]` |
-| Images | Gitea-Registry, Pull `git.scholz-cloud.de/scholz/<image>` |
+| Images | Gitea-Registry, Pull `git.server-work.de/piefkepaul/yt-dlp-webui` |
 
 ## Git und Zugang
 - `origin` zeigt auf Gitea: `git remote set-url origin gitea:Scholz/yt-dlp-webui.git`. Die GitHub-Adresse darf als Remote `github` bleiben, gepusht wird dorthin von Geräten aus nicht.
@@ -30,6 +30,8 @@ Stand 18.11.2026. Gilt für Menschen und KI-Agenten (Claude, Claude Code, Codex,
 
 ## Merge und Deploy
 - Änderungen immer auf einem Branch mit PR in Gitea. Gemergt wird von Paul oder mit seinem ausdrücklichen Go.
+- Die NAS nutzt den Portainer-Stack `downloader`. Vorher die Stack-Konfiguration sichern, bisheriges Image samt SHA-Tag notieren und laufende Downloads abwarten. Im Stack-Editor nur bei `yt-dlp-webui` das geprüfte Image mit festem SHA-Tag setzen. Stack mit erneutem Image-Pull aktualisieren. Kein Build und kein `docker compose up` im alten NAS-Ordner.
+- Containerzustand, `/health` und einen kurzen Download prüfen. Bei Fehlern das zuvor notierte Image in Portainer wiederherstellen und erneut prüfen.
 - Merges deployen nie automatisch. Deploy per Hand auf eine feste `sha-…`-Version, Rollback = vorige `sha-…`.
 
 ## CI (Gitea Actions)
@@ -40,8 +42,8 @@ Stand 18.11.2026. Gilt für Menschen und KI-Agenten (Claude, Claude Code, Codex,
 - `actions/upload-artifact@v4`/`download-artifact@v4` gehen in Gitea nicht, dort `@v3` nehmen. Kein Actions-Cache `type=gha`.
 
 ## Container-Images
-- Push nur im LAN an `gitea:3000/scholz/<image>` (über die öffentliche Adresse scheitern Uploads über 100 MB). Builder mit `driver-opts: network=host` und `buildkitd-config-inline` (`http = true`, `insecure = true` für `gitea:3000`).
-- Pull: `git.scholz-cloud.de/scholz/<image>:sha-<kurz>`.
+- Push nur im LAN an `gitea:3000/piefkepaul/yt-dlp-webui` (über die öffentliche Adresse scheitern Uploads über 100 MB). Builder mit `driver-opts: network=host` und `buildkitd-config-inline` (`http = true`, `insecure = true` für `gitea:3000`).
+- Pull: `git.server-work.de/piefkepaul/yt-dlp-webui:sha-<kurz>`.
 - Login: Benutzer `piefkepaul`, Passwort `secrets.REGISTRY_TOKEN` (Org-Secret). Es gibt kein `GITEA_REGISTRY_TOKEN`: Gitea verbietet Secret-Namen mit `GITEA_`/`GITHUB_`.
 - Tags nur vom Standard-Branch: `latest` und `sha-<7 Zeichen>`. PRs und andere Branches bauen nur.
 - Nicht nach `ghcr.io` pushen. Docker Hub ist als Zweitkopie erlaubt (`DOCKERHUB_*`).
