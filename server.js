@@ -554,7 +554,7 @@ function processYtdlpOutput(job, text) {
     if (line.startsWith('[download] Download completed')) {
       if (job.requiresConversion) {
         appendEvent(job, job.format === 'mp4'
-          ? 'Download abgeschlossen, MP4-Konvertierung startet...'
+          ? 'Download abgeschlossen, MP4-Spuren werden geprueft...'
           : 'Download abgeschlossen, MP3-Konvertierung startet...');
         updateProgress(job, 55, 'convert');
       } else {
@@ -572,6 +572,8 @@ function processYtdlpOutput(job, text) {
 
 function getConversionStatusText(job) {
   if (job.conversionKind === 'mp4') {
+    if (job.ffmpegMode === 'copy') return 'Spuren werden ohne Qualitaetsverlust in MP4 verpackt...';
+    if (job.ffmpegMode === 'audio') return 'Video bleibt unveraendert, Ton wird angepasst...';
     return job.ffmpegMode === 'qsv'
       ? 'Video wird mit Intel Quick Sync in MP4 konvertiert...'
       : 'Video wird in MP4 konvertiert...';
@@ -651,7 +653,7 @@ function buildYtArgs({ url, format, quality, targetDir }) {
   ];
 
   const metadataArgs = format === 'mp3' ? ['--write-info-json', '--write-thumbnail', '--convert-thumbnails', 'jpg'] : [];
-  const formatArgs = format === 'mp4' ? getVideoArgs(quality) : getAudioArgs();
+  const formatArgs = format === 'mp4' ? ['-S', 'res,fps,vcodec:h264,acodec:aac', ...getVideoArgs(quality)] : getAudioArgs();
   return [...common, ...metadataArgs, ...getCookieArgs(), ...formatArgs, url];
 }
 
@@ -798,8 +800,41 @@ async function convertToMp3(inputPath, bitrate, logFn, { tags = null, coverPath 
   return targetPath;
 }
 
-async function convertToMp4(inputPath, profile, logFn) {
-  const targetPath = inputPath.replace(/\.[^.]+$/, '') + '.mp4';
+function planMp4(inputPath, { streams, format }) {
+  const video = streams.find(s => s.codec_type === 'video' && !s.disposition?.attached_pic);
+  if (!video) throw new Error('Keine Videospur gefunden.');
+  const audio = streams.filter(s => s.codec_type === 'audio');
+  const copyVideo = video.codec_name === 'h264' && ['yuv420p', 'yuvj420p'].includes(video.pix_fmt);
+  const copyAudio = audio.map(s => s.codec_name === 'aac');
+  const passthrough = copyVideo && copyAudio.every(Boolean) &&
+    streams.length === 1 + audio.length && path.extname(inputPath).toLowerCase() === '.mp4' &&
+    format?.format_name?.split(',').includes('mp4') && format.tags?.major_brand?.trim() !== 'qt';
+  return { copyVideo, copyAudio, passthrough };
+}
+
+async function probeMp4(inputPath) {
+  let metadata;
+  try {
+    const { stdout } = await runProcessCapture('ffprobe', [
+      '-v', 'error', '-show_entries',
+      'stream=codec_type,codec_name,pix_fmt:stream_disposition=attached_pic:format=format_name:format_tags=major_brand',
+      '-of', 'json', inputPath
+    ]);
+    metadata = JSON.parse(stdout);
+  } catch {
+    // Older standalone installations may lack ffprobe. Keep the legacy encoder path.
+    return null;
+  }
+  return planMp4(inputPath, metadata);
+}
+
+async function convertToMp4(inputPath, profile, logFn, plan) {
+  if (plan?.passthrough) return inputPath;
+  const audioArgs = plan ? plan.copyAudio.flatMap((copy, i) => copy
+    ? [`-c:a:${i}`, 'copy']
+    : [`-c:a:${i}`, profile.audioCodec, `-b:a:${i}`, `${FFMPEG_AAC_BITRATE}k`])
+    : ['-c:a', profile.audioCodec, ...profile.audioArgs];
+  const targetPath = inputPath.toLowerCase().endsWith('.mp4') ? inputPath : inputPath.replace(/\.[^.]+$/, '') + '.mp4';
   const tempOutputPath = inputPath.toLowerCase().endsWith('.mp4')
     ? inputPath.replace(/\.mp4$/i, '.converted.mp4')
     : targetPath;
@@ -808,13 +843,12 @@ async function convertToMp4(inputPath, profile, logFn) {
     const ffmpeg = spawn('ffmpeg', [
       '-y',
       '-i', inputPath,
-      '-map', '0:v:0?',
+      '-map', '0:V:0',
       '-map', '0:a?',
       '-movflags', '+faststart',
-      '-c:v', profile.videoCodec,
-      ...profile.videoArgs,
-      '-c:a', profile.audioCodec,
-      ...profile.audioArgs,
+      '-c:v', plan?.copyVideo ? 'copy' : profile.videoCodec,
+      ...(plan?.copyVideo ? [] : profile.videoArgs),
+      ...audioArgs,
       tempOutputPath
     ]);
 
@@ -832,10 +866,10 @@ async function convertToMp4(inputPath, profile, logFn) {
     ffmpeg.on('error', reject);
   });
 
-  await fsp.unlink(inputPath);
-
   if (tempOutputPath !== targetPath) {
     await fsp.rename(tempOutputPath, targetPath);
+  } else {
+    await fsp.unlink(inputPath);
   }
 
   return targetPath;
@@ -1182,22 +1216,28 @@ app.post('/api/download', async (req, res) => {
 
         for (const entry of entries) {
           job.conversionKind = 'mp4';
-          job.ffmpegMode = preferredProfile.mode;
+          const plan = await probeMp4(entry.full);
+          job.ffmpegMode = plan?.copyVideo
+            ? (plan.copyAudio.every(Boolean) ? 'copy' : 'audio')
+            : preferredProfile.mode;
+          appendEvent(job, plan?.passthrough ? 'MP4 unveraendert uebernommen.'
+            : !plan ? 'Spurpruefung fehlgeschlagen, nutze Standardkonvertierung.'
+            : getConversionStatusText(job));
           job.conversionDurationSec = null;
 
           let mp4Path;
 
           try {
-            mp4Path = await convertToMp4(entry.full, preferredProfile, (text) => handleProcessOutput(job, 'ffmpeg', text));
+            mp4Path = await convertToMp4(entry.full, preferredProfile, (text) => handleProcessOutput(job, 'ffmpeg', text), plan);
           } catch (error) {
-            if (preferredProfile.mode !== 'qsv') {
+            if (job.ffmpegMode !== 'qsv') {
               throw error;
             }
 
             appendEvent(job, 'Intel Quick Sync konnte nicht genutzt werden, Software-Encoding wird verwendet...');
             job.ffmpegMode = 'software';
             job.conversionDurationSec = null;
-            mp4Path = await convertToMp4(entry.full, getSoftwareMp4TranscodeProfile(), (text) => handleProcessOutput(job, 'ffmpeg', text));
+            mp4Path = await convertToMp4(entry.full, getSoftwareMp4TranscodeProfile(), (text) => handleProcessOutput(job, 'ffmpeg', text), plan);
           }
 
           converted.push({
@@ -1459,6 +1499,7 @@ function logStartupSummary(port) {
 module.exports = {
   app, startServer, buildPublicClientConfig, verifyRequiredBinaries,
   detectSource, buildScArgs, buildYtArgs,
+  planMp4, probeMp4, convertToMp4, getSoftwareMp4TranscodeProfile,
   writeTempCookieFile, fetchScSession, encryptForClient, decryptFromClient,
   checkScTrackFormats, buildMp3ConvertArgs,
   collectTrackMetadata, stripKnownExtension, zipDirectory,

@@ -593,3 +593,22 @@ test('sanitizeManualTags — null/undefined/leeres Objekt ergibt null', (t) => {
   assert.equal(sanitizeManualTags(undefined), null);
   assert.equal(sanitizeManualTags({}), null);
 });
+
+test('MP4 preserves compatible tracks and only passes through real MP4 files', () => {
+  const { planMp4 } = require('../server');
+  const video = { codec_type: 'video', codec_name: 'h264', pix_fmt: 'yuv420p' };
+  const audio = { codec_type: 'audio', codec_name: 'aac' };
+  const plan = (streams, file = 'clip.mp4', format_name = 'mov,mp4') =>
+    planMp4(file, { streams, format: { format_name } });
+  assert.equal(plan([video, audio]).passthrough, true);
+  assert.equal(plan([video]).passthrough, true);
+  assert.equal(plan([video, audio], 'clip.mkv').passthrough, false);
+  assert.equal(plan([video, audio], 'clip.mp4', 'matroska').passthrough, false);
+  assert.deepEqual(plan([video, audio, { ...audio, codec_name: 'opus' }]),
+    { copyVideo: true, copyAudio: [true, false], passthrough: false });
+  for (const change of [{ codec_name: 'vp9' }, { pix_fmt: 'yuv420p10le' }]) {
+    assert.deepEqual(plan([{ ...video, ...change }, audio]),
+      { copyVideo: false, copyAudio: [true], passthrough: false });
+  }
+  assert.throws(() => plan([{ ...video, disposition: { attached_pic: 1 } }, audio]), /Videospur/);
+});

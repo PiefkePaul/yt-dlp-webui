@@ -113,7 +113,7 @@ Run `npm run pages:build` to create `dist-pages/`, or manually run **Build Demo 
 
 ## Video Quality
 
-MP4 downloads use yt-dlp's default YouTube client selection. A requested resolution is an upper limit; the source must offer that resolution. Separate video/audio streams are downloaded and converted with FFmpeg. No legacy YouTube client is forced.
+MP4 downloads use yt-dlp's default YouTube client selection. A requested resolution is an upper limit; the source must offer that resolution. At equal resolution and frame rate, the server prefers H.264 and AAC. With ffprobe installed, compatible MP4 files pass through unchanged. Other containers are remuxed and only incompatible tracks are encoded (target: H.264 8-bit 4:2:0 and AAC). If probing fails, FFmpeg re-encodes as before. No legacy YouTube client is forced.
 
 ## NPM Scripts
 
