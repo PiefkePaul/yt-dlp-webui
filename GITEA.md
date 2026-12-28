@@ -6,7 +6,7 @@ Stand 18.11.2026. Gilt für Menschen und KI-Agenten (Claude, Claude Code, Codex,
 
 | Thema | Stand |
 |---|---|
-| Hauptquelle | Gitea `https://git.scholz-cloud.de/Scholz/yt-dlp-webui` (öffentlich, Org `Scholz`) |
+| Hauptquelle | Gitea `https://git.scholz-cloud.eu/Scholz/yt-dlp-webui` (öffentlich, Org `Scholz`) |
 | Git-Adresse | `gitea:Scholz/yt-dlp-webui.git` (SSH-Alias `gitea`) |
 | GitHub | `github.com/PiefkePaul/yt-dlp-webui` (öffentlich) ist eine automatische Kopie (git-sync, beide Richtungen) |
 | Standard-Branch | `main`, geschützt: nur per PR, kein Force-Push |
@@ -52,6 +52,7 @@ Stand 18.11.2026. Gilt für Menschen und KI-Agenten (Claude, Claude Code, Codex,
 - Fehlende Werte nie erfinden: Fundort im NAS-Wiki `infrastruktur/schluessel-inventar`, dann Paul fragen.
 
 ## Stand in diesem Repo
+- Seit diesem Update: `update-runtime-versions.yml` prüft täglich um 05:17 UTC die neueste stabile yt-dlp-Version und erstellt einen Gitea-PR. Beide Versionspins werden atomar aktualisiert; Merge und Deployment bleiben manuell. Der Zeitplan wird nach Merge aktiv. Deno bleibt separat gepinnt.
 - Umstellung am 16.11. abgeschlossen (Gitea-PR #4). `publish-container.yml` baut nur bei Tag oder von Hand und braucht einen CI-Manager-Platz; `deploy-pages.yml` und `publish-release.yml` sind GitHub-seitig (prüfen).
 - Produktion läuft auf `sha-1fe8899`. Deploy nur von Hand.
 

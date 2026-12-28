@@ -8,6 +8,7 @@ on:
 
 jobs:
   verify:
+    if: github.server_url != 'https://github.com' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     container: node:22-bookworm
 
