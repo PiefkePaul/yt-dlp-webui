@@ -1,0 +1,26 @@
+name: Update yt-dlp
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+jobs:
+  update:
+    if: github.server_url != 'https://github.com' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Propose latest stable yt-dlp release in Gitea
+        env:
+          UPDATE_API_URL: ${{ gitea.api_url }}
+          UPDATE_REPOSITORY: ${{ gitea.repository }}
+          UPDATE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/update-ytdlp.js

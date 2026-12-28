@@ -103,12 +103,16 @@ Notes:
 The frontend can use a separate backend via `PUBLIC_API_BASE_URL` and `CORS_ALLOWED_ORIGINS`.
 Run `npm run pages:build` to create `dist-pages/`, or manually run **Build Demo Archive** in Gitea Actions and download its `static-demo` artifact. Extract the archive into a static web server's document root. It is a preview only; downloads require the running Node server. Publishing to a host is manual.
 
-- Repository and releases: https://git.scholz-cloud.de/Scholz/yt-dlp-webui
+- Repository and releases: https://git.scholz-cloud.eu/Scholz/yt-dlp-webui
 - Container: `git.scholz-cloud.de/piefkepaul/yt-dlp-webui:<tag>` (authentication required), with a Docker Hub copy.
 - Tag pushes (`v*`) publish containers and Gitea release ZIPs. Manual release runs must select an existing version tag.
 - Branch pushes and PRs run verification only. Merging never deploys the NAS service.
 - Manual container runs publish the selected ref as the image tag; deploy an explicit version rather than a moving `latest` tag.
-- The previous GitHub runtime updater has been removed. Update `YTDLP_VERSION` and `DENO_VERSION` in both `docker/Dockerfile` and `docker/docker-compose.yml` through a Gitea PR after checking upstream releases.
+- Gitea's **Update yt-dlp** workflow checks the latest stable upstream release daily at **05:17 UTC** and can also be started manually on `main`. It opens one PR per version with a single commit updating `YTDLP_VERSION` in both `docker/Dockerfile` and `docker/docker-compose.yml`. Nightlies and prereleases are excluded. The schedule becomes active once the workflow is merged into `main`.
+- Review and merge update PRs after CI passes. A closed PR is not reopened automatically; reopen it manually if that version should be reconsidered. Existing update branches are never force-pushed. Failed release/API requests fail the job visibly and are retried on the next run (or manually).
+- The updater uses Gitea's automatic job token (`secrets.GITHUB_TOKEN`, the compatibility alias), with repository contents and pull-request write permissions. No new personal token is needed; the job token is never sent to upstream GitHub. If an owner/repository permission ceiling blocks writes, enable those two permissions in Gitea Actions settings.
+- After merging, build/publish the merged commit with **Publish Container**, then update the Portainer stack manually to the fixed `sha-…` image. Updating the repository does **not** update an already-running container. There is no automatic merge or deployment.
+- Run `npm run ytdlp:check` for a read-only comparison of local pins against the latest release. `DENO_VERSION` remains a separate, manually reviewed update in both files.
 - GitHub is only a backup mirror; its Actions and Pages are no longer used.
 
 ## Video Quality
